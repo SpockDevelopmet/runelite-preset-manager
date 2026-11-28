@@ -421,6 +421,7 @@ public class PresetManagerPlugin extends Plugin {
             browse.addActionListener(e -> {
                 Preset p = (Preset) picker.getSelectedItem();
                 if (p == null) { error("Create or select a preset first."); return; }
+                if (sessionPreset == p) { error("Turn off this preset before editing"); return; }
                 java.util.List<Plugin> candidates = new ArrayList<>(pluginManager.getPlugins());
                 candidates.removeIf(candidate -> candidate == PresetManagerPlugin.this
                     || candidate.getClass().getAnnotation(PluginDescriptor.class) == null);
@@ -456,7 +457,12 @@ public class PresetManagerPlugin extends Plugin {
                 JPanel editor = new JPanel(new BorderLayout(6, 6));
                 editor.add(search, BorderLayout.NORTH);
                 editor.add(scroll, BorderLayout.CENTER);
-                editor.add(new JLabel("Select plugins to include in this preset"), BorderLayout.SOUTH);
+                JLabel selectionCount = new JLabel();
+                Runnable updateCount = () -> selectionCount.setText(choices.stream().filter(javax.swing.JCheckBox::isSelected).count() + " plugins selected");
+                for (javax.swing.JCheckBox choice : choices) choice.addItemListener(event -> updateCount.run());
+                updateCount.run();
+                editor.add(selectionCount, BorderLayout.SOUTH);
+                SidebarStyle.apply(editor);
                 if (JOptionPane.showOptionDialog(this, editor, "Manage plugins: " + p.name,
                     JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE, null,
                     new Object[]{"Save", "Cancel"}, "Save") != 0) return;
@@ -533,6 +539,7 @@ public class PresetManagerPlugin extends Plugin {
             JButton delete = new JButton("Delete preset");
             delete.addActionListener(e -> {
                 Preset p = (Preset) picker.getSelectedItem();
+                if (p == sessionPreset && p != null) { error("Turn off this preset before deleting"); return; }
                 if (p != null && JOptionPane.showConfirmDialog(this, "Delete " + p.name + "?",
                     "Confirm", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION) {
                     presets.remove(p);
@@ -749,18 +756,25 @@ public class PresetManagerPlugin extends Plugin {
             if (selected != null) for (RecommendationCatalog.Encounter e : matches) if (e.id.equals(selected.id)) { encounterPicker.setSelectedItem(e); break; }
             encounterResults.removeAll();
             if (!query.isEmpty()) {
-                JLabel count = new JLabel(matches.size() + " matching encounters");
+                JLabel count = new JLabel(matches.isEmpty() ? "No matches — try another name" : matches.size() + " matching encounters");
                 count.setForeground(SidebarStyle.MUTED);
                 encounterResults.add(count);
                 for (RecommendationCatalog.Encounter e : matches.subList(0, Math.min(8, matches.size()))) {
                     JButton result = new JButton("<html><b>" + e.name.replace("&", "&amp;").replace("<", "&lt;") + "</b><br>" + e.category + "</html>");
+                    JLabel spriteLabel = new JLabel();
+                    net.runelite.client.util.AsyncBufferedImage sprite = itemManager.getImage(encounterIcon(e.id));
+                    if (sprite != null) sprite.addTo(spriteLabel);
+                    JPanel resultRow = new JPanel(new BorderLayout(5, 0));
+                    resultRow.setBackground(SidebarStyle.SURFACE);
+                    resultRow.add(spriteLabel, BorderLayout.WEST);
                     result.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
                     result.setFont(net.runelite.client.ui.FontManager.getRunescapeFont());
                     result.setForeground(SidebarStyle.GOLD);
                     result.setBackground(SidebarStyle.SURFACE);
                     result.setBorder(javax.swing.BorderFactory.createCompoundBorder(javax.swing.BorderFactory.createLineBorder(SidebarStyle.BORDER), javax.swing.BorderFactory.createEmptyBorder(6,8,6,8)));
                     result.addActionListener(event -> { encounterPicker.setSelectedItem(e); encounterResults.setVisible(false); refreshRecommendations(); });
-                    encounterResults.add(result);
+                    resultRow.add(result, BorderLayout.CENTER);
+                    encounterResults.add(resultRow);
                     encounterResults.add(javax.swing.Box.createVerticalStrut(3));
                 }
                 if (matches.size() > 8) encounterResults.add(new JLabel("Refine search or use the list below"));
@@ -770,13 +784,8 @@ public class PresetManagerPlugin extends Plugin {
             encounterResults.repaint();
             refreshRecommendations();
         }
-        private void refreshRecommendations() {
-            recommendationRows.removeAll();
-            bossArtwork.setIcon(null);
-            RecommendationCatalog.Encounter encounter =
-                (RecommendationCatalog.Encounter) encounterPicker.getSelectedItem();
-            if (encounter != null) {
-                int item = switch (encounter.id) {
+        private int encounterIcon(String id) {
+        return switch (id) {
                     case "vorkath" -> 21907; // Vorkath's head
                     case "theatre-of-blood" -> 22325; // Scythe of vitur
                     case "chambers-of-xeric" -> 20997; // Twisted bow
@@ -786,12 +795,22 @@ public class PresetManagerPlugin extends Plugin {
                     case "inferno" -> 21295; // Infernal cape
                     case "nightmare" -> 24417; // Inquisitor's mace
                     default -> 4151; // Abyssal whip, generic PvM
-                };
+        };
+        }
+        private void refreshRecommendations() {
+            recommendationRows.removeAll();
+            bossArtwork.setIcon(null);
+            RecommendationCatalog.Encounter encounter =
+                (RecommendationCatalog.Encounter) encounterPicker.getSelectedItem();
+            if (encounter != null) {
+                int item = encounterIcon(encounter.id);
                 net.runelite.client.util.AsyncBufferedImage sprite = itemManager.getImage(item);
                 if (sprite != null) sprite.addTo(bossArtwork);
                 for (RecommendationCatalog.Recommendation recommendation :
                     RecommendationCatalog.visible(encounter, dismissedRecommendations)) {
                     JPanel row = new JPanel(new BorderLayout(3, 3));
+                    row.setBackground(SidebarStyle.SURFACE);
+                    row.setBorder(javax.swing.BorderFactory.createCompoundBorder(javax.swing.BorderFactory.createLineBorder(SidebarStyle.BORDER), javax.swing.BorderFactory.createEmptyBorder(6,6,6,6)));
                     JLabel description = new JLabel("<html><b>" + recommendation.name
                         + "</b><br>" + recommendation.description + "</html>");
                     description.setText("<html><body style='width:145px'><b>" + recommendation.name + "</b><br>" + recommendation.description + "</body></html>");
@@ -817,12 +836,16 @@ public class PresetManagerPlugin extends Plugin {
                             RecommendationCatalog.serializeDismissals(dismissedRecommendations));
                         refreshRecommendations();
                     });
-                    row.add(dismiss, BorderLayout.SOUTH);
+                    JPanel actions = new JPanel(new BorderLayout(3,0));
+                    actions.setOpaque(false);
+                    actions.add(dismiss, BorderLayout.EAST);
+                    row.add(actions, BorderLayout.SOUTH);
                     recommendationRows.add(row);
+                    recommendationRows.add(javax.swing.Box.createVerticalStrut(5));
                 }
             }
             if (recommendationRows.getComponentCount() == 0)
-                recommendationRows.add(new JLabel("No suggestions to show"));
+                recommendationRows.add(new JLabel("No curated suggestions yet"));
             recommendationRows.revalidate();
             recommendationRows.repaint();
         }
