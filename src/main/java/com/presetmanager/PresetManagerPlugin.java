@@ -247,6 +247,9 @@ public class PresetManagerPlugin extends Plugin {
     private final class ManagerPanel extends PluginPanel {
         private final JComboBox<Preset> picker = new JComboBox<>();
         private final JLabel status = new JLabel();
+        private final JPanel cards = new SidebarColumn();
+        private Preset expanded;
+        private JButton browseAction, renameAction, duplicateAction, deleteAction;
         private final JLabel bossArtwork = new JLabel();
         private final JComboBox<RecommendationCatalog.Encounter> encounterPicker = new JComboBox<>();
         private final JTextField presetSearch = new JTextField();
@@ -265,7 +268,7 @@ public class PresetManagerPlugin extends Plugin {
                 public void changedUpdate(javax.swing.event.DocumentEvent e) { refresh(); }
             });
             controls.add(presetSearch);
-            controls.add(picker);
+            controls.add(cards);
             JButton create = new JButton("Create preset");
             create.addActionListener(e -> {
                 JTextField name = new JTextField();
@@ -365,8 +368,7 @@ public class PresetManagerPlugin extends Plugin {
                 }
                 try {
                     persist();
-                    JOptionPane.showMessageDialog(this, p.pluginClasses.size()
-                        + " plugins selected. Plugin activation support is not yet available.");
+                    refreshCards();
                 } catch (RuntimeException ex) { p.pluginClasses = previous; error(ex.getMessage()); }
             });
             JButton capture = new JButton("Capture current value");
@@ -450,9 +452,8 @@ public class PresetManagerPlugin extends Plugin {
             options.addActionListener(e -> menu.show(options, 0, options.getHeight()));
             options.setEnabled(picker.getSelectedItem() != null);
             picker.addActionListener(e -> options.setEnabled(picker.getSelectedItem() != null));
-            controls.add(options);
+            browseAction = browse; renameAction = rename; duplicateAction = duplicate; deleteAction = delete;
             controls.add(status);
-            controls.add(activateButton);
             controls.add(restoreButton);
             JButton advanced = new JButton("Advanced  ▾");
             javax.swing.JPopupMenu advancedMenu = new javax.swing.JPopupMenu();
@@ -538,6 +539,60 @@ public class PresetManagerPlugin extends Plugin {
                 }
             }
             refreshStatus();
+            refreshCards();
+        }
+        private void refreshCards() {
+            cards.removeAll();
+            for (int i = 0; i < picker.getItemCount(); i++) {
+                Preset p = picker.getItemAt(i);
+                JPanel card = new SidebarColumn();
+                card.setBackground(SidebarStyle.SURFACE);
+                card.setBorder(javax.swing.BorderFactory.createCompoundBorder(
+                    javax.swing.BorderFactory.createLineBorder(SidebarStyle.BORDER),
+                    javax.swing.BorderFactory.createEmptyBorder(7, 7, 7, 7)));
+                JButton header = new JButton(p.name + (expanded == p ? "  ▴" : "  ▾"));
+                header.setFont(net.runelite.client.ui.FontManager.getRunescapeBoldFont());
+                header.setForeground(SidebarStyle.GOLD);
+                header.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
+                header.addActionListener(e -> {
+                    picker.setSelectedItem(p);
+                    expanded = expanded == p ? null : p;
+                    refreshCards();
+                });
+                card.add(header);
+                JLabel detail = new JLabel(p.tag + " · " + (p.pluginClasses == null ? 0 : p.pluginClasses.size()) + " plugins");
+                detail.setForeground(SidebarStyle.MUTED);
+                card.add(detail);
+                if (expanded == p) {
+                    JButton manage = new JButton("Add / edit plugins");
+                    manage.addActionListener(e -> { picker.setSelectedItem(p); browseAction.doClick(); });
+                    card.add(manage);
+                    JButton more = new JButton("More options ▾");
+                    more.addActionListener(e -> {
+                        picker.setSelectedItem(p);
+                        javax.swing.JPopupMenu popup = new javax.swing.JPopupMenu();
+                        for (JButton action : new JButton[]{renameAction, duplicateAction, deleteAction}) {
+                            javax.swing.JMenuItem item = new javax.swing.JMenuItem(action.getText());
+                            item.addActionListener(event -> action.doClick());
+                            popup.add(item);
+                        }
+                        popup.show(more, 0, more.getHeight());
+                    });
+                    card.add(more);
+                    JButton apply = new JButton("Apply saved settings");
+                    apply.setEnabled(!p.settings.isEmpty() && recovery == null);
+                    apply.addActionListener(e -> {
+                        try { activate(p); refreshStatus(); refreshCards(); }
+                        catch (RuntimeException ex) { error(ex.getMessage()); }
+                    });
+                    if (!p.settings.isEmpty()) card.add(apply);
+                }
+                cards.add(card);
+                cards.add(javax.swing.Box.createVerticalStrut(6));
+            }
+            if (picker.getItemCount() == 0) cards.add(new JLabel("No presets found"));
+            cards.revalidate();
+            cards.repaint();
         }
         private void refreshEncounters() {
             RecommendationCatalog.Encounter selected =
