@@ -2,24 +2,24 @@ package com.presetmanager;
 
 import java.awt.image.BufferedImage;
 
-/** Original pixel-art crossed blades and gilded loadout shield. */
+/** Original gold-framed equipment preset grid, with highlighted loadout slots. */
 final class PresetIcon {
     private static final String[] PIXELS = {
         "................",
-        "..KKK.....KKK...",
-        "..KSKK...KKSK...",
-        "...KLSK.KSLK....",
-        "....KLSKSLK.....",
-        ".....KLSLK......",
-        "......KSK.......",
-        ".....KGGGK......",
-        "....KGYGYGK.....",
-        "...KGYGYGYGK....",
-        "...KGYGYGYGK....",
-        "....KGGGGGK.....",
-        ".....KGGGK......",
-        "......KGK.......",
-        ".......K........",
+        ".KKKKKKKKKKKKKK.",
+        ".KGGGGGGGGGGGGK.",
+        ".KGKKKKKKKKKKGK.",
+        ".KGKSSKSSKSSKGK.",
+        ".KGKSLKSLKSLKGK.",
+        ".KGKKKKKKKKKKGK.",
+        ".KGKYYKSSKSSKGK.",
+        ".KGKYYKSLKSLKGK.",
+        ".KGKKKKKKKKKKGK.",
+        ".KGKSSKSSKYYKGK.",
+        ".KGKSLKSLKYYKGK.",
+        ".KGKKKKKKKKKKGK.",
+        ".KGGGGGGGGGGGGK.",
+        ".KKKKKKKKKKKKKK.",
         "................"
     };
     static BufferedImage create() {
