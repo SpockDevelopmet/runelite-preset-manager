@@ -610,7 +610,7 @@ public class PresetManagerPlugin extends Plugin {
             advanced.addActionListener(e -> advancedMenu.show(advanced, 0, advanced.getHeight()));
             controls.add(advanced);
             JPanel encounterControls = new SidebarColumn();
-            encounterControls.add(new JLabel("ENCOUNTER RECOMMENDATIONS"));
+            encounterControls.add(new JLabel("FIND A BOSS OR MONSTER"));
             encounterSearch.setToolTipText("Search encounters");
             encounterSearch.putClientProperty("JTextField.placeholderText", "Search bosses and monsters");
             encounterSearch.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
