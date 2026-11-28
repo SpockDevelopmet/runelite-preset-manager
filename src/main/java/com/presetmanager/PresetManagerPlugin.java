@@ -650,7 +650,16 @@ public class PresetManagerPlugin extends Plugin {
                 }
             });
             encounterControls.add(createFromEncounter);
-            encounterControls.add(new JLabel("Curated recommendations"));
+            JButton wiki = new JButton("Open OSRS Wiki ↗");
+            wiki.setToolTipText("Find gear, requirements and strategies in your browser");
+            wiki.addActionListener(e -> {
+                RecommendationCatalog.Encounter encounter = (RecommendationCatalog.Encounter) encounterPicker.getSelectedItem();
+                if (encounter == null) { error("Select a boss or monster first"); return; }
+                String query = java.net.URLEncoder.encode(encounter.name, java.nio.charset.StandardCharsets.UTF_8);
+                net.runelite.client.util.LinkBrowser.browse("https://oldschool.runescape.wiki/w/Special:Search?search=" + query);
+            });
+            encounterControls.add(wiki);
+            encounterControls.add(new JLabel("Recommended plugins"));
             encounterControls.add(recommendationRows);
             JButton resetDismissals = new JButton("Show dismissed suggestions");
             resetDismissals.addActionListener(e -> {
