@@ -61,10 +61,33 @@ public class PresetManagerPlugin extends Plugin {
     private String active;
     private final Map<Plugin, Boolean> sessionPlugins = new LinkedHashMap<>();
     private Preset sessionPreset;
+    private static final String PLUGIN_RECOVERY = "pluginRecovery";
+    private final Set<String> pendingPluginRecovery = new java.util.LinkedHashSet<>();
+    private boolean pluginRecoveryCorrupt;
+    private void savePluginRecovery() {
+        if (pendingPluginRecovery.isEmpty()) config.unsetConfiguration(GROUP, PLUGIN_RECOVERY);
+        else config.setConfiguration(GROUP, PLUGIN_RECOVERY, gson.toJson(pendingPluginRecovery));
+    }
+    private void recoverPlugins() {
+        if (pluginRecoveryCorrupt) throw new IllegalStateException("Plugin recovery data is damaged");
+        for (String id : new ArrayList<>(pendingPluginRecovery)) {
+            Plugin target = pluginManager.getPlugins().stream().filter(x -> x != this && x.getClass().getName().equals(id)).findFirst().orElseThrow(() -> new IllegalStateException("Missing plugin: " + id));
+            try {
+                pluginManager.setPluginEnabled(target, false);
+                if (pluginManager.isPluginActive(target)) pluginManager.stopPlugin(target);
+                if (pluginManager.isPluginActive(target) || pluginManager.isPluginEnabled(target)) throw new IllegalStateException("Plugin remains enabled");
+                pendingPluginRecovery.remove(id);
+                savePluginRecovery();
+            } catch (Exception ex) { throw new IllegalStateException("Recovery failed: " + id, ex); }
+        }
+        sessionPlugins.clear();
+        sessionPreset = null;
+    }
 
     private void togglePlugins(Preset p) {
         if (presetsCorrupt || recoveryCorrupt || recovery != null) throw new IllegalStateException("Resolve saved configuration recovery first");
         if (sessionPreset == p) { restorePlugins(); return; }
+        if (pluginRecoveryCorrupt || !pendingPluginRecovery.isEmpty()) throw new IllegalStateException("Restore previous plugin states first");
         if (sessionPreset != null || !sessionPlugins.isEmpty()) throw new IllegalStateException("Turn off the active preset first");
         if (p.pluginClasses == null || p.pluginClasses.isEmpty()) throw new IllegalArgumentException("Add plugins first");
         List<Plugin> targets = new ArrayList<>();
@@ -79,6 +102,8 @@ public class PresetManagerPlugin extends Plugin {
             for (Plugin target : targets) {
                 if (pluginManager.isPluginEnabled(target) != pluginManager.isPluginActive(target)) throw new IllegalStateException("Plugin state mismatch: " + target.getClass().getSimpleName());
                 if (pluginManager.isPluginActive(target)) continue;
+                pendingPluginRecovery.add(target.getClass().getName());
+                savePluginRecovery();
                 sessionPlugins.put(target, false);
                 pluginManager.setPluginEnabled(target, true);
                 pluginManager.startPlugin(target);
@@ -96,7 +121,10 @@ public class PresetManagerPlugin extends Plugin {
         for (Plugin plugin : changed) {
             try {
                 pluginManager.setPluginEnabled(plugin, false);
-                pluginManager.stopPlugin(plugin);
+                if (pluginManager.isPluginActive(plugin)) pluginManager.stopPlugin(plugin);
+                if (pluginManager.isPluginActive(plugin) || pluginManager.isPluginEnabled(plugin)) throw new IllegalStateException("Plugin remains enabled");
+                pendingPluginRecovery.remove(plugin.getClass().getName());
+                savePluginRecovery();
                 sessionPlugins.remove(plugin);
             } catch (Exception ex) { throw new IllegalStateException("Could not restore plugin: " + plugin.getClass().getSimpleName(), ex); }
         }
@@ -109,6 +137,16 @@ public class PresetManagerPlugin extends Plugin {
     private ManagerPanel panel;
 
     @Override protected void startUp() {
+        pendingPluginRecovery.clear();
+        pluginRecoveryCorrupt = false;
+        String pluginSnapshot = config.getConfiguration(GROUP, PLUGIN_RECOVERY);
+        if (pluginSnapshot != null) {
+            try {
+                List<String> ids = gson.fromJson(pluginSnapshot, new TypeToken<List<String>>() {}.getType());
+                if (ids == null || ids.size() > 1000 || ids.stream().anyMatch(id -> id == null || !id.matches("[a-zA-Z0-9_.$]+") || id.equals(getClass().getName()))) throw new IllegalArgumentException("Invalid plugin recovery");
+                pendingPluginRecovery.addAll(ids);
+            } catch (RuntimeException ex) { pluginRecoveryCorrupt = true; }
+        }
         dismissedRecommendations = RecommendationCatalog.parseDismissals(config.getConfiguration(GROUP, DISMISSED));
         String saved = config.getConfiguration(GROUP, PRESETS);
         if (saved != null) {
@@ -518,6 +556,14 @@ public class PresetManagerPlugin extends Plugin {
             browseAction = browse; renameAction = rename; duplicateAction = duplicate; deleteAction = delete;
             status.setBorder(javax.swing.BorderFactory.createEmptyBorder(5, 2, 5, 2));
             controls.add(status);
+            JButton recoverPluginStates = new JButton("Restore previous plugin states");
+            recoverPluginStates.setVisible(pluginRecoveryCorrupt || !pendingPluginRecovery.isEmpty());
+            recoverPluginStates.addActionListener(e -> {
+                try { recoverPlugins(); recoverPluginStates.setVisible(false); }
+                catch (RuntimeException ex) { error(ex.getMessage()); }
+                finally { refreshStatus(); refreshCards(); }
+            });
+            controls.add(recoverPluginStates);
             restoreButton.setVisible(recovery != null || recoveryCorrupt);
             controls.add(restoreButton);
             JButton advanced = new JButton("Advanced  ▾");
@@ -781,7 +827,7 @@ public class PresetManagerPlugin extends Plugin {
             recommendationRows.repaint();
         }
         private void refreshStatus() {
-            status.setText(sessionPreset != null ? "Active: " + sessionPreset.name : presetsCorrupt ? "Saved presets damaged - edits blocked" : recoveryCorrupt ? "Recovery damaged - activation blocked" : recovery == null ? "No preset active" : "Active: " + active);
+            status.setText(pluginRecoveryCorrupt ? "Plugin recovery damaged" : sessionPreset == null && !pendingPluginRecovery.isEmpty() ? "Previous plugin states need restoration" : sessionPreset != null ? "Active: " + sessionPreset.name : presetsCorrupt ? "Saved presets damaged - edits blocked" : recoveryCorrupt ? "Recovery damaged - activation blocked" : recovery == null ? "No preset active" : "Active: " + active);
         }
         private void error(String message) {
             JOptionPane.showMessageDialog(this, message, "Preset Manager", JOptionPane.ERROR_MESSAGE);
