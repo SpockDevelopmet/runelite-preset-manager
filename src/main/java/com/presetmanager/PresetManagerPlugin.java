@@ -815,8 +815,7 @@ public class PresetManagerPlugin extends Plugin {
                 for (RecommendationCatalog.Encounter e : matches.subList(0, Math.min(8, matches.size()))) {
                     JButton result = new JButton("<html><b>" + e.name.replace("&", "&amp;").replace("<", "&lt;") + "</b><br>" + e.category + "</html>");
                     JLabel spriteLabel = new JLabel();
-                    net.runelite.client.util.AsyncBufferedImage sprite = itemManager.getImage(encounterIcon(e.id));
-                    if (sprite != null) sprite.addTo(spriteLabel);
+                    encounterArtwork(spriteLabel, e, 36);
                     JPanel resultRow = new JPanel(new BorderLayout(5, 0));
                     resultRow.setBackground(SidebarStyle.SURFACE);
                     resultRow.add(spriteLabel, BorderLayout.WEST);
@@ -837,28 +836,30 @@ public class PresetManagerPlugin extends Plugin {
             encounterResults.repaint();
             refreshRecommendations();
         }
-        private int encounterIcon(String id) {
-        return switch (id) {
-                    case "vorkath" -> 21907; // Vorkath's head
-                    case "theatre-of-blood" -> 22325; // Scythe of vitur
-                    case "chambers-of-xeric" -> 20997; // Twisted bow
-                    case "tombs-of-amascut" -> 27275; // Tumeken's shadow
-                    case "zulrah" -> 12926; // Toxic blowpipe
-                    case "gauntlet" -> 25865; // Bow of faerdhinen
-                    case "inferno" -> 21295; // Infernal cape
-                    case "nightmare" -> 24417; // Inquisitor's mace
-                    default -> 4151; // Abyssal whip, generic PvM
-        };
+        private void encounterArtwork(JLabel label, RecommendationCatalog.Encounter encounter, int size) {
+            label.setIcon(null);
+            String resource = "/monsters/" + encounter.id + ".png";
+            java.net.URL url = getClass().getResource(resource);
+            if (url == null) return;
+            try {
+                java.awt.image.BufferedImage image = javax.imageio.ImageIO.read(url);
+                if (image == null) return;
+                double scale = Math.min((double) size / image.getWidth(), (double) size / image.getHeight());
+                label.setIcon(new javax.swing.ImageIcon(image.getScaledInstance(
+                    Math.max(1, (int)(image.getWidth() * scale)),
+                    Math.max(1, (int)(image.getHeight() * scale)), java.awt.Image.SCALE_SMOOTH)));
+            } catch (java.io.IOException ignored) {
+                // Missing or invalid art must not substitute an unrelated item.
+            }
         }
+
         private void refreshRecommendations() {
             recommendationRows.removeAll();
             bossArtwork.setIcon(null);
             RecommendationCatalog.Encounter encounter =
                 (RecommendationCatalog.Encounter) encounterPicker.getSelectedItem();
             if (encounter != null) {
-                int item = encounterIcon(encounter.id);
-                net.runelite.client.util.AsyncBufferedImage sprite = itemManager.getImage(item);
-                if (sprite != null) sprite.addTo(bossArtwork);
+                encounterArtwork(bossArtwork, encounter, 112);
                 for (RecommendationCatalog.Recommendation recommendation :
                     RecommendationCatalog.visible(encounter, dismissedRecommendations)) {
                     JPanel row = new JPanel(new BorderLayout(3, 3));
