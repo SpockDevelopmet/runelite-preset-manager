@@ -19,7 +19,7 @@ tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8'; options.
 
 // Development-only launcher: run with 'gradle runDev' to load this plugin in RuneLite.
 sourceSets {
-    main { resources { srcDir '.'; include 'runelite-plugin.properties' } }
+    main { resources { srcDir '.'; include 'runelite-plugin.properties'; include 'monsters/*.png' } }
 }
 tasks.register('runDev', JavaExec) {
     group = 'application'
