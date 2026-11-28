@@ -31,18 +31,17 @@ final class SidebarStyle {
     private static void style(Component component) {
         if (component instanceof JComponent) {
             JComponent c = (JComponent) component;
-            c.setOpaque(true);
-            c.setBackground(BACKGROUND);
-            c.setForeground(TEXT);
+            if (c.getBackground() instanceof javax.swing.plaf.UIResource) c.setBackground(BACKGROUND);
+            if (c.getForeground() instanceof javax.swing.plaf.UIResource) c.setForeground(TEXT);
             if (c instanceof JLabel || c instanceof AbstractButton || c instanceof JTextField
                 || c instanceof javax.swing.JComboBox || c instanceof JTabbedPane) {
-                c.setFont(FontManager.getRunescapeFont());
+                if (c.getFont() instanceof javax.swing.plaf.UIResource) c.setFont(FontManager.getRunescapeFont());
             }
             if (component instanceof JPanel) {
-                c.setBorder(BorderFactory.createEmptyBorder(4, 5, 4, 5));
+                if (c.getBorder() == null || c.getBorder() instanceof javax.swing.plaf.UIResource) c.setBorder(BorderFactory.createEmptyBorder(4, 5, 4, 5));
             } else if (component instanceof JTextField) {
-                c.setBackground(SURFACE);
-                c.setBorder(BorderFactory.createCompoundBorder(
+                if (c.getBackground() instanceof javax.swing.plaf.UIResource || BACKGROUND.equals(c.getBackground())) c.setBackground(SURFACE);
+                if (c.getBorder() == null || c.getBorder() instanceof javax.swing.plaf.UIResource) c.setBorder(BorderFactory.createCompoundBorder(
                     BorderFactory.createLineBorder(BORDER),
                     BorderFactory.createEmptyBorder(5, 7, 5, 7)));
             } else if (component instanceof AbstractButton) {
@@ -53,7 +52,7 @@ final class SidebarStyle {
                 ((AbstractButton) c).setFocusPainted(false);
             } else if (component instanceof JLabel) {
                 c.setOpaque(false);
-                c.setForeground(MUTED);
+                if (TEXT.equals(c.getForeground())) c.setForeground(MUTED);
                 String label = ((JLabel) c).getText();
                 if (label != null && (label.equals("SELECTIVE PRESETS") || label.equals("ENCOUNTER RECOMMENDATIONS"))) {
                     c.setFont(FontManager.getRunescapeBoldFont());
