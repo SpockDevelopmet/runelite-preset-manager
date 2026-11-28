@@ -54,7 +54,7 @@ final class SidebarStyle {
                 c.setOpaque(false);
                 if (TEXT.equals(c.getForeground())) c.setForeground(MUTED);
                 String label = ((JLabel) c).getText();
-                if (label != null && (label.equals("SELECTIVE PRESETS") || label.equals("ENCOUNTER RECOMMENDATIONS"))) {
+                if (label != null && (label.equals("SELECTIVE PRESETS") || label.equals("FIND A BOSS OR MONSTER"))) {
                     c.setFont(FontManager.getRunescapeBoldFont());
                     c.setForeground(GOLD);
                 }
