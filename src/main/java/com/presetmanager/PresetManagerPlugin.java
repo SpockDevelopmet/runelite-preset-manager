@@ -298,7 +298,6 @@ public class PresetManagerPlugin extends Plugin {
                     p.name = oldName; p.tag = oldTag; error(ex.getMessage());
                 }
             });
-            controls.add(rename);
             JButton duplicate = new JButton("Duplicate preset");
             duplicate.addActionListener(e -> {
                 Preset original = (Preset) picker.getSelectedItem();
@@ -313,7 +312,6 @@ public class PresetManagerPlugin extends Plugin {
                 try { validatePreset(copy); presets.add(copy); persist(); refresh(); picker.setSelectedItem(copy); }
                 catch (RuntimeException ex) { presets.remove(copy); error(ex.getMessage()); }
             });
-            controls.add(duplicate);
             JButton add = new JButton("Add setting");
             add.addActionListener(e -> {
                 Preset p = (Preset) picker.getSelectedItem();
@@ -369,8 +367,6 @@ public class PresetManagerPlugin extends Plugin {
                         + " plugins selected. Plugin activation support is not yet available.");
                 } catch (RuntimeException ex) { p.pluginClasses = previous; error(ex.getMessage()); }
             });
-            controls.add(browse);
-            controls.add(add);
             JButton capture = new JButton("Capture current value");
             capture.addActionListener(e -> {
                 Preset p = (Preset) picker.getSelectedItem();
@@ -388,7 +384,6 @@ public class PresetManagerPlugin extends Plugin {
                 try { persist(); }
                 catch (RuntimeException ex) { setting.value = previous; error(ex.getMessage()); }
             });
-            controls.add(capture);
             JButton removeSetting = new JButton("Remove saved setting");
             removeSetting.addActionListener(e -> {
                 Preset p = (Preset) picker.getSelectedItem();
@@ -401,7 +396,6 @@ public class PresetManagerPlugin extends Plugin {
                     try { persist(); } catch (RuntimeException ex) { p.settings.add((Setting) selected); error(ex.getMessage()); }
                 }
             });
-            controls.add(removeSetting);
             JButton edit = new JButton("Edit saved setting");
             edit.addActionListener(e -> {
                 Preset p = (Preset) picker.getSelectedItem();
@@ -419,7 +413,6 @@ public class PresetManagerPlugin extends Plugin {
                 try { validatePreset(p); persist(); }
                 catch (RuntimeException ex) { original.value = previous; error(ex.getMessage()); }
             });
-            controls.add(edit);
             JButton activateButton = new JButton("Activate preset");
             activateButton.setToolTipText("Saves a recovery snapshot before applying only this preset's settings");
             activateButton.addActionListener(e -> {
@@ -427,13 +420,11 @@ public class PresetManagerPlugin extends Plugin {
                 if (p == null) return;
                 try { activate(p); refreshStatus(); } catch (RuntimeException ex) { error(ex.getMessage()); }
             });
-            controls.add(activateButton);
             JButton restoreButton = new JButton("Restore previous settings");
             restoreButton.setToolTipText("Restores values saved before preset activation");
             restoreButton.addActionListener(e -> {
                 try { restore(); refreshStatus(); } catch (RuntimeException ex) { error(ex.getMessage()); }
             });
-            controls.add(restoreButton);
             JButton delete = new JButton("Delete preset");
             delete.addActionListener(e -> {
                 Preset p = (Preset) picker.getSelectedItem();
@@ -443,15 +434,33 @@ public class PresetManagerPlugin extends Plugin {
                     try { persist(); refresh(); } catch (RuntimeException ex) { presets.add(p); error(ex.getMessage()); }
                 }
             });
-            controls.add(delete);
             JButton export = new JButton("Export presets");
             export.addActionListener(e -> exportPresets());
-            controls.add(export);
             JButton imp = new JButton("Import presets");
             imp.addActionListener(e -> importPresets());
-            controls.add(imp);
+            JButton options = new JButton("Preset options  ▾");
+            javax.swing.JPopupMenu menu = new javax.swing.JPopupMenu();
+            for (JButton action : new JButton[] {browse, rename, duplicate, delete}) {
+                javax.swing.JMenuItem item = new javax.swing.JMenuItem(action.getText());
+                item.addActionListener(e -> action.doClick());
+                menu.add(item);
+            }
+            options.addActionListener(e -> menu.show(options, 0, options.getHeight()));
+            options.setEnabled(picker.getSelectedItem() != null);
+            picker.addActionListener(e -> options.setEnabled(picker.getSelectedItem() != null));
+            controls.add(options);
             controls.add(status);
-            controls.add(new JLabel("Only selected configuration keys are changed."));
+            controls.add(activateButton);
+            controls.add(restoreButton);
+            JButton advanced = new JButton("Advanced  ▾");
+            javax.swing.JPopupMenu advancedMenu = new javax.swing.JPopupMenu();
+            for (JButton action : new JButton[] {add, capture, removeSetting, edit, export, imp}) {
+                javax.swing.JMenuItem item = new javax.swing.JMenuItem(action.getText());
+                item.addActionListener(e -> action.doClick());
+                advancedMenu.add(item);
+            }
+            advanced.addActionListener(e -> advancedMenu.show(advanced, 0, advanced.getHeight()));
+            controls.add(advanced);
             JPanel encounterControls = new SidebarColumn();
             encounterControls.add(new JLabel("ENCOUNTER RECOMMENDATIONS"));
             encounterSearch.setToolTipText("Search encounters");
