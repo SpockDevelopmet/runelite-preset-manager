@@ -153,7 +153,7 @@ public class PresetManagerPlugin extends Plugin {
         if (preset.settings.isEmpty()) throw new IllegalArgumentException("Preset has no settings");
         if (presetsCorrupt) throw new IllegalStateException("Saved presets are damaged; activation is blocked");
         if (recoveryCorrupt) throw new IllegalStateException("Recovery snapshot is damaged. Back up your RuneLite configuration before changing anything.");
-        if (recovery != null) throw new IllegalStateException("Restore previous settings first");
+        if (recovery != null) throw new IllegalStateException("Restore settings first");
         Map<String, String> snapshot = new LinkedHashMap<>();
         for (Setting s : preset.settings)
             snapshot.put(joined(s.group, s.key), config.getConfiguration(s.group, s.key));
@@ -248,11 +248,11 @@ public class PresetManagerPlugin extends Plugin {
         private final JComboBox<RecommendationCatalog.Encounter> encounterPicker = new JComboBox<>();
         private final JTextField presetSearch = new JTextField();
         private final JTextField encounterSearch = new JTextField();
-        private final JPanel recommendationRows = new JPanel(new GridLayout(0, 1, 3, 3));
+        private final JPanel recommendationRows = new SidebarColumn();
         ManagerPanel() {
             super(false);
             setLayout(new BorderLayout(6, 6));
-            JPanel controls = new JPanel(new GridLayout(0, 1, 4, 4));
+            JPanel controls = new SidebarColumn();
             controls.add(new JLabel("SELECTIVE PRESETS"));
             presetSearch.setToolTipText("Filter your saved presets by name or tag");
             presetSearch.putClientProperty("JTextField.placeholderText", "Search my presets");
@@ -298,7 +298,7 @@ public class PresetManagerPlugin extends Plugin {
                 }
             });
             controls.add(rename);
-            JButton duplicate = new JButton("Duplicate selected preset");
+            JButton duplicate = new JButton("Duplicate preset");
             duplicate.addActionListener(e -> {
                 Preset original = (Preset) picker.getSelectedItem();
                 if (original == null) return;
@@ -312,7 +312,7 @@ public class PresetManagerPlugin extends Plugin {
                 catch (RuntimeException ex) { presets.remove(copy); error(ex.getMessage()); }
             });
             controls.add(duplicate);
-            JButton add = new JButton("Add configuration setting");
+            JButton add = new JButton("Add setting");
             add.addActionListener(e -> {
                 Preset p = (Preset) picker.getSelectedItem();
                 if (p == null) return;
@@ -380,7 +380,7 @@ public class PresetManagerPlugin extends Plugin {
                 catch (RuntimeException ex) { original.value = previous; error(ex.getMessage()); }
             });
             controls.add(edit);
-            JButton activateButton = new JButton("Activate selected preset");
+            JButton activateButton = new JButton("Activate preset");
             activateButton.setToolTipText("Saves a recovery snapshot before applying only this preset's settings");
             activateButton.addActionListener(e -> {
                 Preset p = (Preset) picker.getSelectedItem();
@@ -394,7 +394,7 @@ public class PresetManagerPlugin extends Plugin {
                 try { restore(); refreshStatus(); } catch (RuntimeException ex) { error(ex.getMessage()); }
             });
             controls.add(restoreButton);
-            JButton delete = new JButton("Delete selected preset");
+            JButton delete = new JButton("Delete preset");
             delete.addActionListener(e -> {
                 Preset p = (Preset) picker.getSelectedItem();
                 if (p != null && JOptionPane.showConfirmDialog(this, "Delete " + p.name + "?",
@@ -412,7 +412,7 @@ public class PresetManagerPlugin extends Plugin {
             controls.add(imp);
             controls.add(status);
             controls.add(new JLabel("Only selected configuration keys are changed."));
-            JPanel encounterControls = new JPanel(new GridLayout(0, 1, 4, 4));
+            JPanel encounterControls = new SidebarColumn();
             encounterControls.add(new JLabel("ENCOUNTER RECOMMENDATIONS"));
             encounterSearch.setToolTipText("Search encounters");
             encounterSearch.putClientProperty("JTextField.placeholderText", "Search bosses and raids");
@@ -425,7 +425,7 @@ public class PresetManagerPlugin extends Plugin {
             refreshEncounters();
             encounterPicker.addActionListener(e -> refreshRecommendations());
             encounterControls.add(encounterPicker);
-            JButton createFromEncounter = new JButton("Create preset for this encounter");
+            JButton createFromEncounter = new JButton("Create boss preset");
             createFromEncounter.addActionListener(e -> {
                 RecommendationCatalog.Encounter encounter =
                     (RecommendationCatalog.Encounter) encounterPicker.getSelectedItem();
@@ -450,7 +450,7 @@ public class PresetManagerPlugin extends Plugin {
                 }
             });
             encounterControls.add(createFromEncounter);
-            encounterControls.add(new JLabel("Curated suggestions, not popularity rankings"));
+            encounterControls.add(new JLabel("Curated recommendations"));
             encounterControls.add(recommendationRows);
             JButton resetDismissals = new JButton("Show dismissed suggestions");
             resetDismissals.addActionListener(e -> {
@@ -460,8 +460,8 @@ public class PresetManagerPlugin extends Plugin {
             });
             encounterControls.add(resetDismissals);
             javax.swing.JTabbedPane tabs = new javax.swing.JTabbedPane();
-            tabs.addTab("My Presets", new JScrollPane(controls));
-            tabs.addTab("Boss Library", new JScrollPane(encounterControls));
+            tabs.addTab("My Presets", SidebarColumn.scroll(controls));
+            tabs.addTab("Boss Library", SidebarColumn.scroll(encounterControls));
             tabs.setFocusable(false);
             add(tabs, BorderLayout.CENTER);
             SidebarStyle.apply(this);
@@ -516,6 +516,7 @@ public class PresetManagerPlugin extends Plugin {
                     JPanel row = new JPanel(new BorderLayout(3, 3));
                     JLabel description = new JLabel("<html><b>" + recommendation.name
                         + "</b><br>" + recommendation.description + "</html>");
+                    description.setText("<html><body style='width:145px'><b>" + recommendation.name + "</b><br>" + recommendation.description + "</body></html>");
                     row.add(description, BorderLayout.CENTER);
                     boolean available = false;
                     for (Plugin candidate : pluginManager.getPlugins()) {
@@ -525,7 +526,7 @@ public class PresetManagerPlugin extends Plugin {
                             break;
                         }
                     }
-                    JLabel detection = new JLabel(available ? "Loaded in client" : "Not detected among loaded plugins");
+                    JLabel detection = new JLabel(available ? "Loaded in client" : "Not detected");
                     detection.setForeground(available ? new java.awt.Color(113, 190, 150)
                         : new java.awt.Color(209, 171, 108));
                     row.add(detection, BorderLayout.NORTH);
