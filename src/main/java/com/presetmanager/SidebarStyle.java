@@ -12,9 +12,9 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTabbedPane;
 import javax.swing.JTextField;
-import javax.swing.UIManager;
+import net.runelite.client.ui.FontManager;
 
-/** Compact RuneLite-style visual treatment, without external artwork or fonts. */
+/** Compact RuneLite-style visual treatment, using RuneLite-provided game typography. */
 final class SidebarStyle {
     static final Color BACKGROUND = new Color(32, 34, 37);
     static final Color SURFACE = new Color(43, 46, 50);
@@ -22,6 +22,7 @@ final class SidebarStyle {
     static final Color TEXT = new Color(225, 227, 229);
     static final Color MUTED = new Color(160, 167, 174);
     static final Color ACCENT = new Color(113, 190, 150);
+    static final Color GOLD = new Color(224, 170, 74);
 
     static void apply(JComponent root) {
         style(root);
@@ -33,8 +34,12 @@ final class SidebarStyle {
             c.setOpaque(true);
             c.setBackground(BACKGROUND);
             c.setForeground(TEXT);
+            if (c instanceof JLabel || c instanceof AbstractButton || c instanceof JTextField
+                || c instanceof javax.swing.JComboBox || c instanceof JTabbedPane) {
+                c.setFont(FontManager.getRunescapeFont());
+            }
             if (component instanceof JPanel) {
-                c.setBorder(BorderFactory.createEmptyBorder(5, 5, 5, 5));
+                c.setBorder(BorderFactory.createEmptyBorder(4, 5, 4, 5));
             } else if (component instanceof JTextField) {
                 c.setBackground(SURFACE);
                 c.setBorder(BorderFactory.createCompoundBorder(
@@ -49,6 +54,11 @@ final class SidebarStyle {
             } else if (component instanceof JLabel) {
                 c.setOpaque(false);
                 c.setForeground(MUTED);
+                String label = ((JLabel) c).getText();
+                if (label != null && (label.equals("SELECTIVE PRESETS") || label.equals("ENCOUNTER RECOMMENDATIONS"))) {
+                    c.setFont(FontManager.getRunescapeBoldFont());
+                    c.setForeground(GOLD);
+                }
             }
         }
         if (component instanceof Container) {
