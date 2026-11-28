@@ -458,10 +458,37 @@ public class PresetManagerPlugin extends Plugin {
                 editor.add(search, BorderLayout.NORTH);
                 editor.add(scroll, BorderLayout.CENTER);
                 JLabel selectionCount = new JLabel();
-                Runnable updateCount = () -> selectionCount.setText(choices.stream().filter(javax.swing.JCheckBox::isSelected).count() + " plugins selected");
+                JPanel selectedRows = new SidebarColumn();
+                JScrollPane selectedScroll = new JScrollPane(selectedRows);
+                selectedScroll.setPreferredSize(new java.awt.Dimension(320, 120));
+                selectedScroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+                JPanel selectedSection = new JPanel(new BorderLayout(0, 4));
+                selectedSection.add(selectionCount, BorderLayout.NORTH);
+                selectedSection.add(selectedScroll, BorderLayout.CENTER);
+                Runnable updateCount = () -> {
+                    long count = choices.stream().filter(javax.swing.JCheckBox::isSelected).count();
+                    selectedRows.removeAll();
+                    for (int i = 0; i < choices.size(); i++) {
+                        javax.swing.JCheckBox choice = choices.get(i);
+                        if (!choice.isSelected()) continue;
+                        JPanel row = new JPanel(new BorderLayout(4, 0));
+                        row.add(new JLabel(choice.getText()), BorderLayout.CENTER);
+                        JButton remove = new JButton("×");
+                        remove.setToolTipText("Remove " + choice.getText());
+                        remove.addActionListener(event -> choice.setSelected(false));
+                        row.add(remove, BorderLayout.EAST);
+                        selectedRows.add(row);
+                    }
+                    selectionCount.setText("SELECTED PLUGINS (" + count + ")");
+                    selectionCount.setForeground(SidebarStyle.GOLD);
+                    if (count == 0) selectedRows.add(new JLabel("No installed plugins selected"));
+                    selectedRows.revalidate();
+                    selectedRows.repaint();
+                };
                 for (javax.swing.JCheckBox choice : choices) choice.addItemListener(event -> updateCount.run());
                 updateCount.run();
-                editor.add(selectionCount, BorderLayout.SOUTH);
+                scroll.setPreferredSize(new java.awt.Dimension(320, 240));
+                editor.add(selectedSection, BorderLayout.SOUTH);
                 SidebarStyle.apply(editor);
                 if (JOptionPane.showOptionDialog(this, editor, "Manage plugins: " + p.name,
                     JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE, null,
