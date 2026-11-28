@@ -63,6 +63,7 @@ public class PresetManagerPlugin extends Plugin {
     private Preset sessionPreset;
 
     private void togglePlugins(Preset p) {
+        if (presetsCorrupt || recoveryCorrupt || recovery != null) throw new IllegalStateException("Resolve saved configuration recovery first");
         if (sessionPreset == p) { restorePlugins(); return; }
         if (sessionPreset != null || !sessionPlugins.isEmpty()) throw new IllegalStateException("Turn off the active preset first");
         if (p.pluginClasses == null || p.pluginClasses.isEmpty()) throw new IllegalArgumentException("Add plugins first");
@@ -245,6 +246,7 @@ public class PresetManagerPlugin extends Plugin {
     }
 
     private void importPresets() {
+        if (sessionPreset != null || !sessionPlugins.isEmpty()) { panel.error("Turn off the active preset before importing"); return; }
         JFileChooser chooser = new JFileChooser();
         if (chooser.showOpenDialog(panel) != JFileChooser.APPROVE_OPTION) return;
         try {
@@ -514,7 +516,9 @@ public class PresetManagerPlugin extends Plugin {
             options.setEnabled(picker.getSelectedItem() != null);
             picker.addActionListener(e -> options.setEnabled(picker.getSelectedItem() != null));
             browseAction = browse; renameAction = rename; duplicateAction = duplicate; deleteAction = delete;
+            status.setBorder(javax.swing.BorderFactory.createEmptyBorder(5, 2, 5, 2));
             controls.add(status);
+            restoreButton.setVisible(recovery != null || recoveryCorrupt);
             controls.add(restoreButton);
             JButton advanced = new JButton("Advanced  ▾");
             javax.swing.JPopupMenu advancedMenu = new javax.swing.JPopupMenu();
@@ -623,17 +627,34 @@ public class PresetManagerPlugin extends Plugin {
                 });
                 JPanel top = new JPanel(new BorderLayout(4, 0));
                 top.setOpaque(false);
+                header.setBorder(javax.swing.BorderFactory.createEmptyBorder(4, 2, 4, 2));
+                header.setContentAreaFilled(false);
+                JLabel artwork = new JLabel();
+                String encounterName = p.name.toLowerCase(java.util.Locale.ROOT);
+                int iconId = encounterName.contains("vorkath") ? 21907 :
+                    encounterName.contains("theatre") || encounterName.contains("theater") ? 22325 :
+                    encounterName.contains("xeric") ? 20997 :
+                    encounterName.contains("amascut") ? 27275 :
+                    encounterName.contains("zulrah") ? 12926 :
+                    encounterName.contains("inferno") ? 21295 : 4151;
+                net.runelite.client.util.AsyncBufferedImage image = itemManager.getImage(iconId);
+                if (image != null) image.addTo(artwork);
+                top.add(artwork, BorderLayout.WEST);
                 top.add(header, BorderLayout.CENTER);
                 javax.swing.JToggleButton toggle = new javax.swing.JToggleButton(sessionPreset == p ? "ON" : "OFF", sessionPreset == p);
+                toggle.setFocusPainted(false);
+                toggle.setMargin(new java.awt.Insets(3, 6, 3, 6));
                 toggle.setToolTipText("Enable selected plugins for this session");
                 toggle.setFont(net.runelite.client.ui.FontManager.getRunescapeBoldFont());
                 toggle.setForeground(sessionPreset == p ? new java.awt.Color(113,190,150) : SidebarStyle.MUTED);
                 toggle.setEnabled(sessionPreset == p || (sessionPreset == null && p.pluginClasses != null && !p.pluginClasses.isEmpty()));
-                toggle.addActionListener(e -> { try { togglePlugins(p); } catch (RuntimeException ex) { error(ex.getMessage()); } finally { refreshCards(); } });
+                toggle.addActionListener(e -> { try { togglePlugins(p); } catch (RuntimeException ex) { error(ex.getMessage()); } finally { refreshStatus(); refreshCards(); } });
                 top.add(toggle, BorderLayout.EAST);
                 card.add(top);
                 JLabel detail = new JLabel(p.tag + " · " + (p.pluginClasses == null ? 0 : p.pluginClasses.size()) + " plugins");
                 detail.setForeground(SidebarStyle.MUTED);
+                detail.setFont(net.runelite.client.ui.FontManager.getRunescapeFont());
+                detail.setBorder(javax.swing.BorderFactory.createEmptyBorder(3, 2, 3, 2));
                 card.add(detail);
                 if (expanded == p && sessionPreset != p) {
                     JButton manage = new JButton("Add / edit plugins");
@@ -662,7 +683,7 @@ public class PresetManagerPlugin extends Plugin {
                 cards.add(card);
                 cards.add(javax.swing.Box.createVerticalStrut(6));
             }
-            if (picker.getItemCount() == 0) cards.add(new JLabel("No presets found"));
+            if (picker.getItemCount() == 0) cards.add(new JLabel("Create a preset to get started"));
             cards.revalidate();
             cards.repaint();
         }
@@ -760,7 +781,7 @@ public class PresetManagerPlugin extends Plugin {
             recommendationRows.repaint();
         }
         private void refreshStatus() {
-            status.setText(presetsCorrupt ? "Saved presets damaged - edits blocked" : recoveryCorrupt ? "Recovery damaged - activation blocked" : recovery == null ? "No preset active" : "Active: " + active);
+            status.setText(sessionPreset != null ? "Active: " + sessionPreset.name : presetsCorrupt ? "Saved presets damaged - edits blocked" : recoveryCorrupt ? "Recovery damaged - activation blocked" : recovery == null ? "No preset active" : "Active: " + active);
         }
         private void error(String message) {
             JOptionPane.showMessageDialog(this, message, "Preset Manager", JOptionPane.ERROR_MESSAGE);
