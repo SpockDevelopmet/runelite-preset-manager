@@ -356,9 +356,28 @@ public class PresetManagerPlugin extends Plugin {
                     list.add(choice);
                 }
                 JScrollPane scroll = new JScrollPane(list);
-                scroll.setPreferredSize(new java.awt.Dimension(300, 400));
-                if (JOptionPane.showConfirmDialog(this, scroll, "Select plugins to include",
-                    JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) return;
+                scroll.setPreferredSize(new java.awt.Dimension(320, 360));
+                JTextField search = new JTextField();
+                search.putClientProperty("JTextField.placeholderText", "Search plugins");
+                Runnable filter = () -> {
+                    String query = search.getText().trim().toLowerCase(java.util.Locale.ROOT);
+                    for (javax.swing.JCheckBox choice : choices)
+                        choice.setVisible(choice.getText().toLowerCase(java.util.Locale.ROOT).contains(query));
+                    list.revalidate();
+                    list.repaint();
+                };
+                search.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+                    public void insertUpdate(javax.swing.event.DocumentEvent e) { filter.run(); }
+                    public void removeUpdate(javax.swing.event.DocumentEvent e) { filter.run(); }
+                    public void changedUpdate(javax.swing.event.DocumentEvent e) { filter.run(); }
+                });
+                JPanel editor = new JPanel(new BorderLayout(6, 6));
+                editor.add(search, BorderLayout.NORTH);
+                editor.add(scroll, BorderLayout.CENTER);
+                editor.add(new JLabel("Select plugins to include in this preset"), BorderLayout.SOUTH);
+                if (JOptionPane.showOptionDialog(this, editor, "Manage plugins: " + p.name,
+                    JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE, null,
+                    new Object[]{"Save", "Cancel"}, "Save") != 0) return;
                 List<String> previous = p.pluginClasses == null ? new ArrayList<>() : new ArrayList<>(p.pluginClasses);
                 p.pluginClasses = new ArrayList<>(previous);
                 for (Plugin candidate : candidates) p.pluginClasses.remove(candidate.getClass().getName());
@@ -427,7 +446,7 @@ public class PresetManagerPlugin extends Plugin {
             JButton restoreButton = new JButton("Restore previous settings");
             restoreButton.setToolTipText("Restores values saved before preset activation");
             restoreButton.addActionListener(e -> {
-                try { restore(); refreshStatus(); } catch (RuntimeException ex) { error(ex.getMessage()); }
+                try { restore(); refreshStatus(); refreshCards(); } catch (RuntimeException ex) { error(ex.getMessage()); }
             });
             JButton delete = new JButton("Delete preset");
             delete.addActionListener(e -> {
