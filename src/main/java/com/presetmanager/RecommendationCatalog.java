@@ -77,7 +77,17 @@ final class RecommendationCatalog {
                 "Highlights movement and tile positioning.", null))
     ));
 
-    static List<Encounter> encounters() { return ENCOUNTERS; }
+    static List<Encounter> encounters() {
+        List<Encounter> all = new ArrayList<>(ENCOUNTERS);
+        Set<String> ids = new HashSet<>();
+        for (Encounter e : all) ids.add(e.id);
+        for (String name : ("Duke Sucellus|Vardorvis|The Leviathan|The Whisperer|Abyssal Sire|Alchemical Hydra|Araxxor|Barrows|Bryophyta|Callisto|Artio|Cerberus|Chaos Elemental|Chaos Fanatic|Commander Zilyana|Corporeal Beast|Crazy Archaeologist|Dagannoth Prime|Dagannoth Rex|Dagannoth Supreme|Deranged Archaeologist|General Graardor|Giant Mole|Grotesque Guardians|Hespori|Kalphite Queen|King Black Dragon|Kraken|Kree'arra|K'ril Tsutsaroth|Mimic|Nex|Obor|Phantom Muspah|Phosani's Nightmare|Sarachnis|Scorpia|Skotizo|Spindel|Venenatis|Vet'ion|Calvar'ion|Tempoross|Wintertodt|Zalcano|TzTok-Jad|Fight Caves|Corrupted Gauntlet|Royal Titans|Amoxliatl|Hueycoatl|Scurrius|Moons of Peril|Blood Moon|Blue Moon|Eclipse Moon|Sol Heredit|Yama|Tormented Demons|Demonic Gorillas|Abyssal Demons|Dust Devils|Nechryaels|Bloodvelds|Greater Demons|Black Demons|Rune Dragons|Brutal Black Dragons|Gargoyles|Kurasks|Basilisk Knights").split("\\|")) {
+            String id = name.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]+", "-");
+            if (ids.add(id)) all.add(new Encounter(id, name, "PvM"));
+        }
+        all.sort(java.util.Comparator.comparing(e -> e.name, String.CASE_INSENSITIVE_ORDER));
+        return Collections.unmodifiableList(all);
+    }
 
     static List<Recommendation> visible(Encounter encounter, Set<String> dismissed) {
         if (encounter == null) return Collections.emptyList();
