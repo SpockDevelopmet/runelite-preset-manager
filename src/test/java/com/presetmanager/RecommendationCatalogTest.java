@@ -6,9 +6,27 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class RecommendationCatalogTest {
+    private RecommendationCatalog.Encounter encounter(String id) {
+        return RecommendationCatalog.encounters().stream().filter(e -> id.equals(e.id))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing encounter: " + id));
+    }
+
+    @Test public void expandedCatalogContainsDukeAndSupportsUncuratedEncounters() {
+        RecommendationCatalog.Encounter duke = encounter("duke-sucellus");
+        assertEquals("Duke Sucellus", duke.name);
+        assertNotNull(RecommendationCatalog.visible(duke, java.util.Collections.emptySet()));
+        assertTrue(RecommendationCatalog.encounters().size() > 60);
+    }
+
+    @Test public void curatedRaidRecommendationsRemainAvailable() {
+        assertEquals(2, encounter("theatre-of-blood").recommendations.size());
+        assertEquals(2, encounter("chambers-of-xeric").recommendations.size());
+        assertEquals(2, encounter("tombs-of-amascut").recommendations.size());
+    }
+
     @Test public void dismissalsAreEncounterSpecific() {
-        RecommendationCatalog.Encounter tob = RecommendationCatalog.encounters().get(0);
-        RecommendationCatalog.Encounter inferno = RecommendationCatalog.encounters().get(1);
+        RecommendationCatalog.Encounter tob = encounter("theatre-of-blood");
+        RecommendationCatalog.Encounter inferno = encounter("inferno");
         Set<String> dismissed = new HashSet<>();
         dismissed.add(RecommendationCatalog.key(tob.id, "tile-indicators"));
         assertEquals(1, RecommendationCatalog.visible(tob, dismissed).size());
@@ -27,7 +45,9 @@ public class RecommendationCatalogTest {
         Set<String> ids = new HashSet<>();
         for (RecommendationCatalog.Encounter encounter : RecommendationCatalog.encounters()) {
             assertTrue("Duplicate encounter: " + encounter.id, ids.add(encounter.id));
-            assertFalse(encounter.recommendations.isEmpty());
+            assertNotNull(encounter.recommendations);
+            assertFalse(encounter.name.trim().isEmpty());
+            assertTrue(encounter.id.matches("[a-z0-9-]+"));
             Set<String> recommendationIds = new HashSet<>();
             for (RecommendationCatalog.Recommendation recommendation : encounter.recommendations) {
                 assertTrue("Duplicate suggestion: " + recommendation.id,
