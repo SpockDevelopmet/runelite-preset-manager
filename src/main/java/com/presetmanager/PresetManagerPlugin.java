@@ -36,7 +36,7 @@ import net.runelite.client.ui.NavigationButton;
 import net.runelite.client.ui.PluginPanel;
 
 /**
- * Selective configuration snapshots. Does not start or stop other plugins.
+ * Selective configuration and plugin presets.
  * Work in progress: requires build and Plugin Hub API validation.
  */
 @PluginDescriptor(name = "Preset Manager", description = "Selective RuneLite configuration presets",
@@ -59,6 +59,48 @@ public class PresetManagerPlugin extends Plugin {
     private List<Preset> presets = new ArrayList<>();
     private Map<String, String> recovery;
     private String active;
+    private final Map<Plugin, Boolean> sessionPlugins = new LinkedHashMap<>();
+    private Preset sessionPreset;
+
+    private void togglePlugins(Preset p) {
+        if (sessionPreset == p) { restorePlugins(); return; }
+        if (sessionPreset != null || !sessionPlugins.isEmpty()) throw new IllegalStateException("Turn off the active preset first");
+        if (p.pluginClasses == null || p.pluginClasses.isEmpty()) throw new IllegalArgumentException("Add plugins first");
+        List<Plugin> targets = new ArrayList<>();
+        for (String name : p.pluginClasses) {
+            Plugin target = pluginManager.getPlugins().stream().filter(x -> x.getClass().getName().equals(name) && x != this).findFirst().orElseThrow(() -> new IllegalStateException("Missing plugin: " + name));
+            if (!targets.contains(target)) targets.add(target);
+        }
+        for (Plugin target : targets) for (Plugin conflict : pluginManager.conflictsForPlugin(target)) {
+            if (targets.contains(conflict) || pluginManager.isPluginEnabled(conflict) || pluginManager.isPluginActive(conflict)) throw new IllegalStateException("Conflicting plugin: " + conflict.getClass().getSimpleName());
+        }
+        try {
+            for (Plugin target : targets) {
+                if (pluginManager.isPluginEnabled(target) != pluginManager.isPluginActive(target)) throw new IllegalStateException("Plugin state mismatch: " + target.getClass().getSimpleName());
+                if (pluginManager.isPluginActive(target)) continue;
+                sessionPlugins.put(target, false);
+                pluginManager.setPluginEnabled(target, true);
+                pluginManager.startPlugin(target);
+                if (!pluginManager.isPluginActive(target)) throw new IllegalStateException("Plugin failed to start");
+            }
+            sessionPreset = p;
+        } catch (Exception ex) {
+            try { restorePlugins(); } catch (RuntimeException rollback) { ex.addSuppressed(rollback); }
+            throw new IllegalStateException("Activation failed: " + ex.getMessage(), ex);
+        }
+    }
+    private void restorePlugins() {
+        List<Plugin> changed = new ArrayList<>(sessionPlugins.keySet());
+        java.util.Collections.reverse(changed);
+        for (Plugin plugin : changed) {
+            try {
+                pluginManager.setPluginEnabled(plugin, false);
+                pluginManager.stopPlugin(plugin);
+                sessionPlugins.remove(plugin);
+            } catch (Exception ex) { throw new IllegalStateException("Could not restore plugin: " + plugin.getClass().getSimpleName(), ex); }
+        }
+        sessionPreset = null;
+    }
     private boolean recoveryCorrupt;
     private boolean presetsCorrupt;
     private Set<String> dismissedRecommendations = new HashSet<>();
@@ -579,11 +621,21 @@ public class PresetManagerPlugin extends Plugin {
                     expanded = expanded == p ? null : p;
                     refreshCards();
                 });
-                card.add(header);
+                JPanel top = new JPanel(new BorderLayout(4, 0));
+                top.setOpaque(false);
+                top.add(header, BorderLayout.CENTER);
+                javax.swing.JToggleButton toggle = new javax.swing.JToggleButton(sessionPreset == p ? "ON" : "OFF", sessionPreset == p);
+                toggle.setToolTipText("Enable selected plugins for this session");
+                toggle.setFont(net.runelite.client.ui.FontManager.getRunescapeBoldFont());
+                toggle.setForeground(sessionPreset == p ? new java.awt.Color(113,190,150) : SidebarStyle.MUTED);
+                toggle.setEnabled(sessionPreset == p || (sessionPreset == null && p.pluginClasses != null && !p.pluginClasses.isEmpty()));
+                toggle.addActionListener(e -> { try { togglePlugins(p); } catch (RuntimeException ex) { error(ex.getMessage()); } finally { refreshCards(); } });
+                top.add(toggle, BorderLayout.EAST);
+                card.add(top);
                 JLabel detail = new JLabel(p.tag + " · " + (p.pluginClasses == null ? 0 : p.pluginClasses.size()) + " plugins");
                 detail.setForeground(SidebarStyle.MUTED);
                 card.add(detail);
-                if (expanded == p) {
+                if (expanded == p && sessionPreset != p) {
                     JButton manage = new JButton("Add / edit plugins");
                     manage.addActionListener(e -> { picker.setSelectedItem(p); browseAction.doClick(); });
                     card.add(manage);
