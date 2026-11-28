@@ -598,7 +598,7 @@ public class PresetManagerPlugin extends Plugin {
             encounterControls.add(encounterPicker);
             bossArtwork.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
             encounterControls.add(bossArtwork);
-            JButton createFromEncounter = new JButton("Create boss preset");
+            JButton createFromEncounter = new JButton("Create preset");
             createFromEncounter.addActionListener(e -> {
                 RecommendationCatalog.Encounter encounter =
                     (RecommendationCatalog.Encounter) encounterPicker.getSelectedItem();
@@ -669,7 +669,8 @@ public class PresetManagerPlugin extends Plugin {
                 card.setBorder(javax.swing.BorderFactory.createCompoundBorder(
                     javax.swing.BorderFactory.createLineBorder(SidebarStyle.BORDER),
                     javax.swing.BorderFactory.createEmptyBorder(7, 7, 7, 7)));
-                JButton header = new JButton(p.name + (expanded == p ? "  ▴" : "  ▾"));
+                JButton header = new JButton("<html><body style='width:85px'>" + p.name.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;") + (expanded == p ? " ▴" : " ▾") + "</body></html>");
+                header.setToolTipText(p.name);
                 header.setFont(net.runelite.client.ui.FontManager.getRunescapeBoldFont());
                 header.setForeground(SidebarStyle.GOLD);
                 header.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
@@ -694,17 +695,33 @@ public class PresetManagerPlugin extends Plugin {
                 if (image != null) image.addTo(artwork);
                 top.add(artwork, BorderLayout.WEST);
                 top.add(header, BorderLayout.CENTER);
-                javax.swing.JToggleButton toggle = new javax.swing.JToggleButton(sessionPreset == p ? "ON" : "OFF", sessionPreset == p);
+                javax.swing.JToggleButton toggle = new javax.swing.JToggleButton("", sessionPreset == p) {
+                    @Override protected void paintComponent(java.awt.Graphics graphics) {
+                        java.awt.Graphics2D g = (java.awt.Graphics2D) graphics.create();
+                        try {
+                            g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+                            int x = (getWidth() - 32) / 2, y = (getHeight() - 16) / 2;
+                            g.setColor(isSelected() ? SidebarStyle.ACCENT : SidebarStyle.BORDER);
+                            g.fillRoundRect(x, y, 32, 16, 16, 16);
+                            g.setColor(isEnabled() ? SidebarStyle.TEXT : SidebarStyle.MUTED);
+                            g.fillOval(x + (isSelected() ? 18 : 2), y + 2, 12, 12);
+                        } finally { g.dispose(); }
+                    }
+                };
+                toggle.setPreferredSize(new java.awt.Dimension(36, 24));
+                toggle.setBorderPainted(false);
+                toggle.setContentAreaFilled(false);
+                toggle.getAccessibleContext().setAccessibleName("Activate " + p.name);
                 toggle.setFocusPainted(false);
                 toggle.setMargin(new java.awt.Insets(3, 6, 3, 6));
-                toggle.setToolTipText("Enable selected plugins for this session");
+                toggle.setToolTipText(sessionPreset == p ? "Turn off and restore previous states" : "Enable selected plugins for this session");
                 toggle.setFont(net.runelite.client.ui.FontManager.getRunescapeBoldFont());
                 toggle.setForeground(sessionPreset == p ? new java.awt.Color(113,190,150) : SidebarStyle.MUTED);
                 toggle.setEnabled(sessionPreset == p || (sessionPreset == null && p.pluginClasses != null && !p.pluginClasses.isEmpty()));
                 toggle.addActionListener(e -> { try { togglePlugins(p); } catch (RuntimeException ex) { error(ex.getMessage()); } finally { refreshStatus(); refreshCards(); } });
                 top.add(toggle, BorderLayout.EAST);
                 card.add(top);
-                JLabel detail = new JLabel(p.tag + " · " + (p.pluginClasses == null ? 0 : p.pluginClasses.size()) + " plugins");
+                JLabel detail = new JLabel(p.tag + " · " + (p.pluginClasses == null ? 0 : p.pluginClasses.size()) + (p.pluginClasses != null && p.pluginClasses.size() == 1 ? " plugin" : " plugins"));
                 detail.setForeground(SidebarStyle.MUTED);
                 detail.setFont(net.runelite.client.ui.FontManager.getRunescapeFont());
                 detail.setBorder(javax.swing.BorderFactory.createEmptyBorder(3, 2, 3, 2));
