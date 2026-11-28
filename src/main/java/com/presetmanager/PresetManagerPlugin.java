@@ -486,13 +486,14 @@ public class PresetManagerPlugin extends Plugin {
             JPanel encounterControls = new SidebarColumn();
             encounterControls.add(new JLabel("ENCOUNTER RECOMMENDATIONS"));
             encounterSearch.setToolTipText("Search encounters");
-            encounterSearch.putClientProperty("JTextField.placeholderText", "Search bosses and raids");
+            encounterSearch.putClientProperty("JTextField.placeholderText", "Search bosses and monsters");
             encounterSearch.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
                 public void insertUpdate(javax.swing.event.DocumentEvent e) { refreshEncounters(); }
                 public void removeUpdate(javax.swing.event.DocumentEvent e) { refreshEncounters(); }
                 public void changedUpdate(javax.swing.event.DocumentEvent e) { refreshEncounters(); }
             });
             encounterControls.add(encounterSearch);
+            encounterControls.add(encounterResults);
             refreshEncounters();
             encounterPicker.addActionListener(e -> refreshRecommendations());
             encounterControls.add(encounterPicker);
@@ -613,24 +614,41 @@ public class PresetManagerPlugin extends Plugin {
             cards.revalidate();
             cards.repaint();
         }
+        private final JPanel encounterResults = new SidebarColumn();
+
         private void refreshEncounters() {
-            RecommendationCatalog.Encounter selected =
-                (RecommendationCatalog.Encounter) encounterPicker.getSelectedItem();
+            RecommendationCatalog.Encounter selected = (RecommendationCatalog.Encounter) encounterPicker.getSelectedItem();
             String query = encounterSearch.getText().trim().toLowerCase(java.util.Locale.ROOT);
-            encounterPicker.removeAllItems();
-            for (RecommendationCatalog.Encounter encounter : RecommendationCatalog.encounters()) {
-                if (encounter.name.toLowerCase(java.util.Locale.ROOT).contains(query)
-                    || encounter.category.toLowerCase(java.util.Locale.ROOT).contains(query))
-                    encounterPicker.addItem(encounter);
+            java.util.List<RecommendationCatalog.Encounter> matches = new ArrayList<>();
+            for (RecommendationCatalog.Encounter e : RecommendationCatalog.encounters()) {
+                String name = e.name.toLowerCase(java.util.Locale.ROOT);
+                String alias = e.id.equals("theatre-of-blood") ? "tob" : e.id.equals("chambers-of-xeric") ? "cox" : e.id.equals("tombs-of-amascut") ? "toa" : e.id.equals("king-black-dragon") ? "kbd" : "";
+                if (name.contains(query) || e.category.toLowerCase(java.util.Locale.ROOT).contains(query) || (!alias.isEmpty() && alias.startsWith(query))) matches.add(e);
             }
-            if (selected != null) {
-                for (int i = 0; i < encounterPicker.getItemCount(); i++) {
-                    if (encounterPicker.getItemAt(i) == selected) {
-                        encounterPicker.setSelectedIndex(i);
-                        break;
-                    }
+            matches.sort(java.util.Comparator.comparing((RecommendationCatalog.Encounter e) -> !e.name.toLowerCase(java.util.Locale.ROOT).startsWith(query)).thenComparing(e -> e.name, String.CASE_INSENSITIVE_ORDER));
+            encounterPicker.setModel(new javax.swing.DefaultComboBoxModel<>(matches.toArray(new RecommendationCatalog.Encounter[0])));
+            if (selected != null) for (RecommendationCatalog.Encounter e : matches) if (e.id.equals(selected.id)) { encounterPicker.setSelectedItem(e); break; }
+            encounterResults.removeAll();
+            if (!query.isEmpty()) {
+                JLabel count = new JLabel(matches.size() + " matching encounters");
+                count.setForeground(SidebarStyle.MUTED);
+                encounterResults.add(count);
+                for (RecommendationCatalog.Encounter e : matches.subList(0, Math.min(8, matches.size()))) {
+                    JButton result = new JButton("<html><b>" + e.name.replace("&", "&amp;").replace("<", "&lt;") + "</b><br>" + e.category + "</html>");
+                    result.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
+                    result.setFont(net.runelite.client.ui.FontManager.getRunescapeFont());
+                    result.setForeground(SidebarStyle.GOLD);
+                    result.setBackground(SidebarStyle.SURFACE);
+                    result.setBorder(javax.swing.BorderFactory.createCompoundBorder(javax.swing.BorderFactory.createLineBorder(SidebarStyle.BORDER), javax.swing.BorderFactory.createEmptyBorder(6,8,6,8)));
+                    result.addActionListener(event -> { encounterPicker.setSelectedItem(e); encounterResults.setVisible(false); refreshRecommendations(); });
+                    encounterResults.add(result);
+                    encounterResults.add(javax.swing.Box.createVerticalStrut(3));
                 }
+                if (matches.size() > 8) encounterResults.add(new JLabel("Refine search or use the list below"));
             }
+            encounterResults.setVisible(!query.isEmpty());
+            encounterResults.revalidate();
+            encounterResults.repaint();
             refreshRecommendations();
         }
         private void refreshRecommendations() {
