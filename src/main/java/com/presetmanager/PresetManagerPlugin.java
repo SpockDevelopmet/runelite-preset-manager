@@ -238,6 +238,7 @@ public class PresetManagerPlugin extends Plugin {
     private static final class Preset {
         String name, tag;
         List<Setting> settings = new ArrayList<>();
+        List<String> pluginClasses = new ArrayList<>();
         Preset(String name, String tag) { this.name = name; this.tag = tag; }
         @Override public String toString() { return name + " [" + tag + "]"; }
     }
@@ -306,6 +307,7 @@ public class PresetManagerPlugin extends Plugin {
                 String name = JOptionPane.showInputDialog(this, "Name for copy", original.name + " copy");
                 if (name == null) return;
                 Preset copy = new Preset(name.trim(), original.tag);
+                if (original.pluginClasses != null) copy.pluginClasses.addAll(original.pluginClasses);
                 for (Setting setting : original.settings)
                     copy.settings.add(new Setting(setting.group, setting.key, setting.value));
                 try { validatePreset(copy); presets.add(copy); persist(); refresh(); picker.setSelectedItem(copy); }
@@ -330,6 +332,44 @@ public class PresetManagerPlugin extends Plugin {
                 try { validatePreset(p); persist(); refresh(); picker.setSelectedItem(p); }
                 catch (RuntimeException ex) { p.settings.remove(setting); error(ex.getMessage()); }
             });
+            JButton browse = new JButton("Add plugins");
+            browse.addActionListener(e -> {
+                Preset p = (Preset) picker.getSelectedItem();
+                if (p == null) { error("Create or select a preset first."); return; }
+                java.util.List<Plugin> candidates = new ArrayList<>(pluginManager.getPlugins());
+                candidates.removeIf(candidate -> candidate == PresetManagerPlugin.this
+                    || candidate.getClass().getAnnotation(PluginDescriptor.class) == null);
+                candidates.sort(java.util.Comparator.comparing(candidate ->
+                    candidate.getClass().getAnnotation(PluginDescriptor.class).name(),
+                    String.CASE_INSENSITIVE_ORDER));
+                JPanel list = new JPanel();
+                list.setLayout(new javax.swing.BoxLayout(list, javax.swing.BoxLayout.Y_AXIS));
+                java.util.List<javax.swing.JCheckBox> choices = new ArrayList<>();
+                for (Plugin candidate : candidates) {
+                    javax.swing.JCheckBox choice = new javax.swing.JCheckBox(
+                        candidate.getClass().getAnnotation(PluginDescriptor.class).name());
+                    choice.setSelected(p.pluginClasses != null && p.pluginClasses.contains(candidate.getClass().getName()));
+                    choices.add(choice);
+                    list.add(choice);
+                }
+                JScrollPane scroll = new JScrollPane(list);
+                scroll.setPreferredSize(new java.awt.Dimension(300, 400));
+                if (JOptionPane.showConfirmDialog(this, scroll, "Select plugins to include",
+                    JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) return;
+                List<String> previous = p.pluginClasses == null ? new ArrayList<>() : new ArrayList<>(p.pluginClasses);
+                p.pluginClasses = new ArrayList<>(previous);
+                for (Plugin candidate : candidates) p.pluginClasses.remove(candidate.getClass().getName());
+                for (int i = 0; i < choices.size(); i++) {
+                    String id = candidates.get(i).getClass().getName();
+                    if (choices.get(i).isSelected() && !p.pluginClasses.contains(id)) p.pluginClasses.add(id);
+                }
+                try {
+                    persist();
+                    JOptionPane.showMessageDialog(this, p.pluginClasses.size()
+                        + " plugins selected. Plugin activation support is not yet available.");
+                } catch (RuntimeException ex) { p.pluginClasses = previous; error(ex.getMessage()); }
+            });
+            controls.add(browse);
             controls.add(add);
             JButton capture = new JButton("Capture current value");
             capture.addActionListener(e -> {
