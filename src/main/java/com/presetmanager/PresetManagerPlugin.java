@@ -55,6 +55,7 @@ public class PresetManagerPlugin extends Plugin {
     @Inject private ConfigManager config;
     @Inject private ClientToolbar toolbar;
     @Inject private PluginManager pluginManager;
+    @Inject private net.runelite.client.game.ItemManager itemManager;
     private List<Preset> presets = new ArrayList<>();
     private Map<String, String> recovery;
     private String active;
@@ -246,6 +247,7 @@ public class PresetManagerPlugin extends Plugin {
     private final class ManagerPanel extends PluginPanel {
         private final JComboBox<Preset> picker = new JComboBox<>();
         private final JLabel status = new JLabel();
+        private final JLabel bossArtwork = new JLabel();
         private final JComboBox<RecommendationCatalog.Encounter> encounterPicker = new JComboBox<>();
         private final JTextField presetSearch = new JTextField();
         private final JTextField encounterSearch = new JTextField();
@@ -474,6 +476,8 @@ public class PresetManagerPlugin extends Plugin {
             refreshEncounters();
             encounterPicker.addActionListener(e -> refreshRecommendations());
             encounterControls.add(encounterPicker);
+            bossArtwork.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+            encounterControls.add(bossArtwork);
             JButton createFromEncounter = new JButton("Create boss preset");
             createFromEncounter.addActionListener(e -> {
                 RecommendationCatalog.Encounter encounter =
@@ -557,9 +561,23 @@ public class PresetManagerPlugin extends Plugin {
         }
         private void refreshRecommendations() {
             recommendationRows.removeAll();
+            bossArtwork.setIcon(null);
             RecommendationCatalog.Encounter encounter =
                 (RecommendationCatalog.Encounter) encounterPicker.getSelectedItem();
             if (encounter != null) {
+                int item = switch (encounter.id) {
+                    case "vorkath" -> 21907; // Vorkath's head
+                    case "theatre-of-blood" -> 22325; // Scythe of vitur
+                    case "chambers-of-xeric" -> 20997; // Twisted bow
+                    case "tombs-of-amascut" -> 27275; // Tumeken's shadow
+                    case "zulrah" -> 12926; // Toxic blowpipe
+                    case "gauntlet" -> 25865; // Bow of faerdhinen
+                    case "inferno" -> 21295; // Infernal cape
+                    case "nightmare" -> 24417; // Inquisitor's mace
+                    default -> 4151; // Abyssal whip, generic PvM
+                };
+                net.runelite.client.util.AsyncBufferedImage sprite = itemManager.getImage(item);
+                if (sprite != null) sprite.addTo(bossArtwork);
                 for (RecommendationCatalog.Recommendation recommendation :
                     RecommendationCatalog.visible(encounter, dismissedRecommendations)) {
                     JPanel row = new JPanel(new BorderLayout(3, 3));
