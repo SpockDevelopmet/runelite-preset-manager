@@ -1,7 +1,6 @@
 package com.presetmanager;
 
 import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.reflect.TypeToken;
 import java.awt.BorderLayout;
 import java.awt.GridLayout;
@@ -37,7 +36,6 @@ import net.runelite.client.ui.PluginPanel;
 
 /**
  * Selective configuration and plugin presets.
- * Work in progress: requires build and Plugin Hub API validation.
  */
 @PluginDescriptor(name = "Preset Manager", description = "Selective RuneLite configuration presets",
     tags = {"presets", "pvm", "profiles"})
@@ -49,9 +47,11 @@ public class PresetManagerPlugin extends Plugin {
     private static final String DISMISSED = "dismissedRecommendations";
     private static final int MAX_PRESETS = 250;
     private static final int MAX_SETTINGS = 300;
-    private final Gson gson = new GsonBuilder().serializeNulls().create();
+    private Gson gson;
     private final Type presetType = new TypeToken<List<Preset>>() {}.getType();
     private final Type recoveryType = new TypeToken<Map<String, String>>() {}.getType();
+    @Inject private Gson clientGson;
+    @Inject private EncounterArtwork encounterArtwork;
     @Inject private ConfigManager config;
     @Inject private ClientToolbar toolbar;
     @Inject private PluginManager pluginManager;
@@ -137,6 +137,7 @@ public class PresetManagerPlugin extends Plugin {
     private ManagerPanel panel;
 
     @Override protected void startUp() {
+        gson = clientGson.newBuilder().serializeNulls().create();
         pendingPluginRecovery.clear();
         pluginRecoveryCorrupt = false;
         String pluginSnapshot = config.getConfiguration(GROUP, PLUGIN_RECOVERY);
@@ -815,7 +816,7 @@ public class PresetManagerPlugin extends Plugin {
                 for (RecommendationCatalog.Encounter e : matches.subList(0, Math.min(8, matches.size()))) {
                     JButton result = new JButton("<html><b>" + e.name.replace("&", "&amp;").replace("<", "&lt;") + "</b><br>" + e.category + "</html>");
                     JLabel spriteLabel = new JLabel();
-                    encounterArtwork(spriteLabel, e, 36);
+                    encounterArtwork.show(spriteLabel, e.id, 36);
                     JPanel resultRow = new JPanel(new BorderLayout(5, 0));
                     resultRow.setBackground(SidebarStyle.SURFACE);
                     resultRow.add(spriteLabel, BorderLayout.WEST);
@@ -836,30 +837,14 @@ public class PresetManagerPlugin extends Plugin {
             encounterResults.repaint();
             refreshRecommendations();
         }
-        private void encounterArtwork(JLabel label, RecommendationCatalog.Encounter encounter, int size) {
-            label.setIcon(null);
-            String resource = "/monsters/" + encounter.id + ".png";
-            java.net.URL url = getClass().getResource(resource);
-            if (url == null) return;
-            try {
-                java.awt.image.BufferedImage image = javax.imageio.ImageIO.read(url);
-                if (image == null) return;
-                double scale = Math.min((double) size / image.getWidth(), (double) size / image.getHeight());
-                label.setIcon(new javax.swing.ImageIcon(image.getScaledInstance(
-                    Math.max(1, (int)(image.getWidth() * scale)),
-                    Math.max(1, (int)(image.getHeight() * scale)), java.awt.Image.SCALE_SMOOTH)));
-            } catch (java.io.IOException ignored) {
-                // Missing or invalid art must not substitute an unrelated item.
-            }
-        }
-
         private void refreshRecommendations() {
             recommendationRows.removeAll();
             bossArtwork.setIcon(null);
+            bossArtwork.putClientProperty(EncounterArtwork.class, null);
             RecommendationCatalog.Encounter encounter =
                 (RecommendationCatalog.Encounter) encounterPicker.getSelectedItem();
             if (encounter != null) {
-                encounterArtwork(bossArtwork, encounter, 112);
+                encounterArtwork.show(bossArtwork, encounter.id, 112);
                 for (RecommendationCatalog.Recommendation recommendation :
                     RecommendationCatalog.visible(encounter, dismissedRecommendations)) {
                     JPanel row = new JPanel(new BorderLayout(3, 3));

@@ -56,6 +56,14 @@ public class RecommendationCatalogTest {
         }
     }
 
+    @Test public void everyNpcEncounterHasAModelMapping() {
+        for (RecommendationCatalog.Encounter encounter : RecommendationCatalog.encounters()) {
+            if (!"wintertodt".equals(encounter.id)) {
+                assertNotNull(encounter.id, EncounterModels.npcId(encounter.id));
+            }
+        }
+    }
+
     @Test public void dismissingOneEncounterDoesNotHideAnother() {
         Set<String> dismissed = new HashSet<>();
         dismissed.add(RecommendationCatalog.key("theatre-of-blood", "ground-markers"));

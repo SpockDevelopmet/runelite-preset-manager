@@ -5,10 +5,13 @@ This checklist tracks evidence, not intended behavior.
 
 ## Build and dependencies
 
+- [x] Local `clean test build` passes on JDK 17 with Java 11 bytecode and RuneLite 1.13.8. All 11 tests pass.
+- [x] Map 80 NPC entries to models from the game cache and Wintertodt to the Howling Snow Storm scenery model.
 - [ ] GitHub Actions completes `clean test build` on Java 17.
 - [ ] Generated JAR loads in a current RuneLite client.
-- [ ] All imported RuneLite APIs are permitted for Plugin Hub plugins.
-- [ ] Runtime dependencies are compatible with Plugin Hub packaging.
+- [x] Local Plugin Hub API recording found no calls on the disallowed API list.
+- [ ] Official Plugin Hub review and CI pass.
+- [x] Plugin Hub standard packaging passes locally with RuneLite 1.13.8. The packaged JAR targets Java 11.
 
 ## Presets and recovery
 
@@ -40,6 +43,7 @@ This checklist tracks evidence, not intended behavior.
 
 ## Submission
 
-- [ ] Confirm Plugin Hub manifest and metadata requirements.
-- [ ] Check license and third-party asset provenance.
+- [x] Verify the Plugin Hub manifest format and configure the plugin for standard packaging.
+- [x] Apply BSD 2-Clause to the plugin source code.
+- [x] Generate artwork at runtime from client models. The source and JAR contain no game artwork.
 - [ ] Submit Plugin Hub PR only after a passing build and in-client testing.

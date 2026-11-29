@@ -1,7 +1,6 @@
 # First in-game test
 
-This is a development test, not a Plugin Hub release. The launcher and dependencies have
-not yet been verified against a successful CI build.
+Use the development launcher to smoke-test the release candidate in RuneLite.
 
 ## Windows setup
 
@@ -30,7 +29,8 @@ Do not test with sensitive keys or settings you cannot afford to lose.
 6. Activate again, restart the development client, and try restoring.
 7. Open **Boss Library**, select Theatre of Blood, dismiss one recommendation,
    restart, and verify the dismissal remains saved.
-8. Check icon readability, clipping, scrolling, and high-DPI behavior.
+8. Search for Abyssal Demons and The Mimic. Verify the 36px search thumbnails and 112px previews show the monsters.
+9. Check icon readability, clipping, scrolling, and high-DPI behavior.
 
 ## Build artifacts
 
